@@ -1,0 +1,19 @@
+#include<string.h>
+#include<signal.h>
+#include<stdint.h>
+#include<stdio.h>
+#include<stdlib.h>
+#include<unistd.h>
+#include<stdbool.h>
+#include<pthread.h>
+#include<netinet/in.h>
+#include<apra/inet.h>
+#include<sys/socket.h>
+#include<sys/types.h>
+
+#define PRINT true
+#define CLIENT_CAP 100
+#define BUFFER 1024
+
+
+
