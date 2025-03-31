@@ -37,3 +37,29 @@ server_t server; // initalizing server
 void *handle_client(void *arg);
 void brodcast(uint8_t *message, int message_len);
 void clean_and_exit(int exit_code);
+
+// main func
+int main(int argc, char *argv[]) {
+  if (argc != 3) {
+    printf("Usage: %s <port> <# of clients>\n", argv[0]);
+    return EXIT_FAILURE;
+  }
+
+  int port = atoi(argv[1]);
+  server.max_clients = atoi(argv[2]);
+
+  if (server.max_clients > CLIENTS_CAP) {
+    printf("Clients OverCap %d \n", CLIENT_CAP);
+    return EXIT_FAILURE;
+  }
+
+  server.clients = calloc(server.max_clients, sizeof(client_t));
+  server.connected_clients = 0;
+  server.ready_clients = 0;
+
+  if (pthread_mutex_init(&server.clients_mutex, NULL) != 0) {
+    printf("Mutex intitalization Failed\n");
+    free(server.clients);
+    return EXIT_FAILURE;
+  }
+}
