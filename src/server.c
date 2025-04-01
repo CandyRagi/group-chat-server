@@ -63,3 +63,42 @@ int main(int argc, char *argv[]) {
     return EXIT_FAILURE;
   }
 }
+
+// Signal Handler
+signal(SIGINT, cleanup_and_exit);
+
+// Create socket
+int socket = socket(AF_INET, SOCK_STREAM, 0);
+if (socket == -1) {
+  perror("Socket creation failed");
+  cleanup_and_exit(EXIT_FAILURE);
+}
+
+// Set socket options
+int opt = 1;
+if (setsockopt(socket, SOL_SOCKET, SO_REUSEADDR, &opt, sizeof(opt)) == -1) {
+  perror("Socket options intialization failed");
+  close(socket);
+  cleanup_and_exit(EXIT_FAILURE);
+}
+
+// Server Address
+struct sockaddr_in address;
+memset(&address, 0, sizeof(address));
+address.sin_family = AF_INET;
+address.sin_addr.s_addr = INADDR_ANY;
+address.sin_port = htons(port);
+
+// Bind socket
+if (bind(socket, (struct sockaddr *)&address, sizeof(address)) == -1) {
+  perror("Failed to Bind Socket");
+  close(socket);
+  cleanup_and_exit(EXIT_FAILURE);
+}
+
+// Listen for connections
+if (listen(socket, server.max_clients) == -1) {
+  perror("failed to listen");
+  close(socket);
+  cleanup_and_exit(EXIT_FAILURE);
+}
