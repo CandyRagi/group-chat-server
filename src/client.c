@@ -173,7 +173,53 @@ void *sender_thread(void *arg) {
 
 void *reciver_thread(void *arg) {
   (void)arg;
+  uint8_t buffer[BUFFER_SIZE];
 
+  while (1) {
+    pthread_mutex_lock(&client.running_mutex);
+    bool is_running = client.running;
+    pthread_mutex_unlock(&client.running_mutex);
+
+    if (!is_running) {
+      break;
+    }
+
+    memset(buffer, 0, BUFFER_SIZE);
+    int message_len = 0;
+    int newline_found = 0;
+
+    // Read until newline or buffer full
+    while (!newline_found && message_len < BUFFER_SIZE - 1) {
+      int bytes_read = recv(client.socket, buffer + message_len, 1, 0);
+      if (bytes_read <= 0) {
+        if (bytes_read == 0) {
+          printf("Server Disconnected\n");
+        } else {
+          perror("recv failed);
+        }
+
+        pthread_mutex_lock(&client.running_mutex);
+        client.running = false;
+        pthread_mutex_unlock(&client.running_mutex);
+        return NULL;
+      }
+
+      message_len++;
+
+      if (buffer[message_len - 1] == '\n') {
+        newline_found = 1;
+      }
+    }
+
+    // Process based on type
+    uint8_t message_type = buffer[0];
+
+    if (message_type == 0) // Regular message
+    {
+      // Extract info
+      //
+    }
+  }
   return NULL;
 }
 
