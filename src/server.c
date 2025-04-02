@@ -217,6 +217,71 @@ void *handle_client(void *arg) {
 
       // Add senders port (2 bytes)
       uint16_t port = client->sin_port;
+      memcpy(&modified_message[1 + sizeof(ip)], &port, sizeof(port));
+
+      // Add original message content
+      int header_size = 1 + sizeof(ip) + sizeof(port);
+      memcpy(&modified_message[header_size], &buffer[1], message_len - 1);
+
+      // Broadcast Modified Message
+      broadcast_message(modified_message, header_size + message_len - 1);
+
+    } else if (message_type == 1) // Termination message
+    {
+      pthread_mutex_lock(&server.clients_mutex);
+      client->sent_type1 = true;
+      server.ready_clients++;
+
+      // verify all clients termination message sent
+      if (server.ready_client == server.connected_clients) {
+        uint8_t type1_message[2] = {1, '\n'};
+        brodcast_message(type1_message, 2);
+        printf("Sent type 1 message to all clients. Shutting down....\n");
+        pthread_mutex_unlock(&server.clients_mutex);
+
+        // Wait
+        sleep(2);
+        cleanup_and_exit(EXIT_SUCCESS);
+      }
+
+      pthread_mutex_unlock(&server.clients_mutex);
     }
   }
+
+  return NULL;
+}
+
+void brodcast_message(uint8_t *message, int message_len) {
+  pthread_mutex_lock(&server.clients_mutex);
+
+  for (int i = 0; i < server.max_clients; i++) {
+    if (server.clients[i].active) {
+      if (server.clients[i].active) {
+        if (send(server.clients[i].socket, message, message_len, 0) == -1) {
+          perror("Failed to send a message");
+          server.client[i].active = false;
+          server.connected_clients--;
+          close(server.clients[i].sockets);
+        }
+      }
+    }
+  }
+}
+
+void cleanup_and_exit(int exit_code) {
+  printf("Cleaning up and exit....\n");
+
+  pthread_mutex_lock(&server.clients_mutex);
+
+  for (int i = 0; i < server.max_clients; i++) {
+    if (server.clients[i].active) {
+      close(server.clients[i].socket);
+      server.clients[i].active = false;
+    }
+  }
+
+  pthread_mutex_unlock(&server.clients_mutex);
+  pthread_mutex_destroy(&server.clients_mutex);
+  free(server.clients);
+  exit(exit_code);
 }
