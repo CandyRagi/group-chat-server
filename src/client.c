@@ -28,6 +28,18 @@ int convert(uint8_t *buf, ssize_t buf_size, char *str, ssize_t str_size) {
   return 0;
 }
 
+typedef struct {
+  int socket;
+  char *server_ip;
+  int server_port;
+  int num_messages;
+  char *log_file_path;
+  FILE *log_file;
+  bool running;
+  pthread_mutex_t running_mutex;
+
+} client_t;
+
 client_t client;
 
 void *sender_thread(void *arg);
@@ -97,6 +109,84 @@ int main(int argc, char *argv[]) {
   pthread_t sender, receiver;
 
   if (pthread_create(&sender, NULL, sender_thread, NULL) != 0 ||
-      pthread_create(&reciver, NULL, reciver_thread, NULL) != 0) {
+      pthread_create(&reciver, NULL, receiver_thread, NULL) != 0) {
+    perror("Failed to create threads");
+    close(client.socket);
+    fclose(client.log_file);
+    pthread_mutex_destroy(&client.running_mutex);
+    return EXIT_FAILURE;
   }
+
+  // Wait for threads to finish
+  pthread_join(sender, NULL);
+  pthread_join(receiver, NULL);
+
+  // cleanup
+  cleanup_and_exit(EXIT_SUCCESS);
+  return EXIT_SUCCESS;
+}
+
+void *sender_thread(void *arg) {
+  (void)arg;
+
+  // send random messages
+  for (int i = 0; i < client.num_messages; i++) {
+    // Genrate random byte
+    uint8_t random_bytes[RANDOM_BYTES_SIZE];
+    if (getentropy(random_bytes, RANDOM_BYTES_SIZE) != 0) {
+      perror("Failed to genrate random bytes");
+      continue;
+    }
+
+    // Convert to hex string
+    if (convert(random_bytes, RANDOM_BYTES_SIZE, hex_string,
+                sizeof(hex_string)) != 0) {
+      perror("Failed to genrate hex string from random bytes");
+      continue;
+    }
+
+    // Create message
+    uint8_t message[BUFFER_SIZE];
+    message[0] = 0;
+    strcpy((char *)(message + 1), hex_string);
+    int message_len = 1 + strlen(hex_string);
+    message[message_len++] = '\n'; // Add new line
+
+    // Send Message
+    if (send(client.socket, message, message_len, 0) == -1) {
+      perror("Failed to send message");
+      break;
+    }
+
+    // sleep to prevent flooding
+    usleep(10000);
+  }
+
+  // Sent type 1 Message
+  uint8_t type1_message[2] = {1, '\n'};
+  if (send(client.socket, type1_message, 2, 0) == -1) {
+    perror("Failed to send type1 message");
+  }
+
+  return NULL;
+}
+
+void *reciver_thread(void *arg) {
+  (void)arg;
+
+  return NULL;
+}
+
+void cleanup_and_exit(int exit_code) {
+  printf("Cleaning up and Exiting....\n");
+
+  pthread_mutex_lock(&client.running_mutex);
+  client.running = false;
+  pthread_mutex_unlock(&client.running_mutex);
+
+  close(client.socket);
+  fclose(client.log_file);
+  pthread_mutex_destroy(&client.running_mutex);
+
+  exit(exit_code);
 }
