@@ -217,7 +217,37 @@ void *reciver_thread(void *arg) {
     if (message_type == 0) // Regular message
     {
       // Extract info
-      //
+      uint32_t ip;
+      uint16_t port;
+
+      memcpy(&ip, &buffer[1], sizeof(ip));
+      memcpy(&port, &buffer[1 + sizeof(ip)], sizeof(port));
+
+      // Convert IP to string
+      char ip_str[INET_ADDRSTRLEN];
+      struct in_addr ip_addr;
+      ip_addr.s_addr = ip;
+      inet_ntop(AF_INET, &ip_addr, &ip_str, INET_ADDRSTRLEN);
+
+      // Extract message content
+      int header_size = 1 + sizeof(ip) + sizeof(port);
+      buffer[message_len - 1] = '\0';
+
+      // Print to console
+      printf("%-15s%-10u%s\n", ip_str, ntohs(port), buffer_header_size);
+
+      // Write to log File
+      fprintf(client.log_file, "%-15s%-10u%s\n", ip_str, ntohs(port),
+              buffer + header_size);
+      fflush(client.log_file);
+    } else if (message_type == 1) {
+      printf("Recived termination message.Exiting...\n");
+
+      pthread_mutex_lock(&client.running_mutex);
+      client.running = false;
+      pthread_mutex_unlock(&client.running_mutex);
+
+      break;
     }
   }
   return NULL;
