@@ -27,7 +27,7 @@ typedef struct {
   client_t *clients;
   int max_clients;
   int connected_clients;
-  int read_clients;
+  int ready_clients;
   pthread_mutex_t clients_mutex;
 } server_t;
 
@@ -35,8 +35,8 @@ server_t server; // initalizing server
 
 // server funcs
 void *handle_client(void *arg);
-void brodcast(uint8_t *message, int message_len);
-void clean_and_exit(int exit_code);
+void broadcast_message(uint8_t *message, int message_len);
+void cleanup_and_exit(int exit_code);
 
 // main func
 int main(int argc, char *argv[]) {
@@ -48,7 +48,7 @@ int main(int argc, char *argv[]) {
   int port = atoi(argv[1]);
   server.max_clients = atoi(argv[2]);
 
-  if (server.max_clients > CLIENTS_CAP) {
+  if (server.max_clients > CLIENT_CAP) {
     printf("Clients OverCap %d \n", CLIENT_CAP);
     return EXIT_FAILURE;
   }
@@ -62,106 +62,107 @@ int main(int argc, char *argv[]) {
     free(server.clients);
     return EXIT_FAILURE;
   }
-}
 
-// Signal Handler
-signal(SIGINT, cleanup_and_exit);
+  // Signal Handler
+  signal(SIGINT, cleanup_and_exit);
 
-// Create socket
-int socket = socket(AF_INET, SOCK_STREAM, 0);
-if (socket == -1) {
-  perror("Socket creation failed");
-  cleanup_and_exit(EXIT_FAILURE);
-}
-
-// Set socket options
-int opt = 1;
-if (setsockopt(socket, SOL_SOCKET, SO_REUSEADDR, &opt, sizeof(opt)) == -1) {
-  perror("Socket options intialization failed");
-  close(socket);
-  cleanup_and_exit(EXIT_FAILURE);
-}
-
-// Server Address
-struct sockaddr_in address;
-memset(&address, 0, sizeof(address));
-address.sin_family = AF_INET;
-address.sin_addr.s_addr = INADDR_ANY;
-address.sin_port = htons(port);
-
-// Bind socket
-if (bind(socket, (struct sockaddr *)&address, sizeof(address)) == -1) {
-  perror("Failed to Bind Socket");
-  close(socket);
-  cleanup_and_exit(EXIT_FAILURE);
-}
-
-// Listen for connections
-if (listen(socket, server.max_clients) == -1) {
-  perror("failed to listen");
-  close(socket);
-  cleanup_and_exit(EXIT_FAILURE);
-}
-
-printf("Server started on Port: %d, waiting for %d clients", port,
-       server.max_clients);
-
-// Accept clients and create threads
-while (1) {
-  client_t new_client;
-  socklen_t client_addr_len = sizeof(new_client.address);
-
-  int client_socket = accept(
-      server_socket, (struct sockaddr *)&new_client.address, &client_addr_len);
-  if (client_socket == -1) {
-    perror("Connection Failed");
-    continue;
+  // Create socket
+  int server_socket = socket(AF_INET, SOCK_STREAM, 0);
+  if (server_socket == -1) {
+    perror("Socket creation failed");
+    cleanup_and_exit(EXIT_FAILURE);
   }
 
-  pthread_mutex_lock(&server.clients_mutex);
+  // Set socket options
+  int opt = 1;
+  if (setsockopt(server_socket, SOL_SOCKET, SO_REUSEADDR, &opt, sizeof(opt)) ==
+      -1) {
+    perror("Socket options intialization failed");
+    close(server_socket);
+    cleanup_and_exit(EXIT_FAILURE);
+  }
 
-  int i;
-  for (i = 0; i < server.max_clients; i++) {
-    if (!server.clients[i].active) {
-      server.clients[i].socket = client_socket;
-      server.clients[i].address = new_client.address;
-      server.clients[i].active = true;
-      server.clients[i].sent_type1 = false;
-      server.connected_clients++;
-      break;
+  // Server Address
+  struct sockaddr_in address;
+  memset(&address, 0, sizeof(address));
+  address.sin_family = AF_INET;
+  address.sin_addr.s_addr = INADDR_ANY;
+  address.sin_port = htons(port);
+
+  // Bind socket
+  if (bind(server_socket, (struct sockaddr *)&address, sizeof(address)) == -1) {
+    perror("Failed to Bind Socket");
+    close(server_socket);
+    cleanup_and_exit(EXIT_FAILURE);
+  }
+
+  // Listen for connections
+  if (listen(server_socket, server.max_clients) == -1) {
+    perror("failed to listen");
+    close(server_socket);
+    cleanup_and_exit(EXIT_FAILURE);
+  }
+
+  printf("Server started on Port: %d, waiting for %d clients", port,
+         server.max_clients);
+
+  // Accept clients and create threads
+  while (1) {
+    client_t new_client;
+    socklen_t client_addr_len = sizeof(new_client.address);
+
+    int client_socket =
+        accept(server_socket, (struct sockaddr *)&new_client.address,
+               &client_addr_len);
+    if (client_socket == -1) {
+      perror("Connection Failed");
+      continue;
     }
-  }
-
-  pthread_mutex_lock(&server.clients_mutex);
-
-  if (i == server.max_clients) {
-    printf("To many clients\n");
-    close(socket);
-    continue;
-  }
-
-  // create thread for client
-  pthread_t thread;
-  int *client_id = malloc(sizeof(int));
-  *client_id = i;
-
-  if (pthread_create(&thread, NULL, handle_client, client_id) != 0) {
-    perror("Failed to create thread");
-    close(client_socket);
-    free(client_id);
 
     pthread_mutex_lock(&server.clients_mutex);
-    server.clients[i].active = false;
-    server.connected_clients--;
-    pthread_mutex_unlock(&server.clients_mutex);
 
-    continue;
+    int i;
+    for (i = 0; i < server.max_clients; i++) {
+      if (!server.clients[i].active) {
+        server.clients[i].socket = client_socket;
+        server.clients[i].address = new_client.address;
+        server.clients[i].active = true;
+        server.clients[i].sent_type1 = false;
+        server.connected_clients++;
+        break;
+      }
+    }
+
+    pthread_mutex_lock(&server.clients_mutex);
+
+    if (i == server.max_clients) {
+      printf("To many clients\n");
+      close(server_socket);
+      continue;
+    }
+
+    // create thread for client
+    pthread_t thread;
+    int *client_id = malloc(sizeof(int));
+    *client_id = i;
+
+    if (pthread_create(&thread, NULL, handle_client, client_id) != 0) {
+      perror("Failed to create thread");
+      close(client_socket);
+      free(client_id);
+
+      pthread_mutex_lock(&server.clients_mutex);
+      server.clients[i].active = false;
+      server.connected_clients--;
+      pthread_mutex_unlock(&server.clients_mutex);
+
+      continue;
+    }
+    close(server_socket);
+    cleanup_and_exit(EXIT_SUCCESS);
+    return EXIT_SUCCESS;
   }
-  close(server_socket);
-  cleanup_and_exit(EXIT_SUCCESS);
-  return EXIT_SUCCESS;
 }
-
 void *handle_client(void *arg) {
   int client_id = *((int *)arg);
   free(arg);
@@ -188,7 +189,7 @@ void *handle_client(void *arg) {
         }
 
         pthread_mutex_lock(&server.clients_mutex);
-        clients->active = false;
+        client->active = false;
         server.connected_clients--;
         close(client->socket);
         pthread_mutex_unlock(&server.clients_mutex);
@@ -216,7 +217,7 @@ void *handle_client(void *arg) {
       memcpy(&modified_message[1], &ip, sizeof(ip));
 
       // Add senders port (2 bytes)
-      uint16_t port = client->sin_port;
+      uint16_t port = client->address.sin_port;
       memcpy(&modified_message[1 + sizeof(ip)], &port, sizeof(port));
 
       // Add original message content
@@ -233,9 +234,9 @@ void *handle_client(void *arg) {
       server.ready_clients++;
 
       // verify all clients termination message sent
-      if (server.ready_client == server.connected_clients) {
+      if (server.ready_clients == server.connected_clients) {
         uint8_t type1_message[2] = {1, '\n'};
-        brodcast_message(type1_message, 2);
+        broadcast_message(type1_message, 2);
         printf("Sent type 1 message to all clients. Shutting down....\n");
         pthread_mutex_unlock(&server.clients_mutex);
 
@@ -259,9 +260,9 @@ void brodcast_message(uint8_t *message, int message_len) {
       if (server.clients[i].active) {
         if (send(server.clients[i].socket, message, message_len, 0) == -1) {
           perror("Failed to send a message");
-          server.client[i].active = false;
+          server.clients[i].active = false;
           server.connected_clients--;
-          close(server.clients[i].sockets);
+          close(server.clients[i].socket);
         }
       }
     }
