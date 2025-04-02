@@ -176,5 +176,47 @@ void *handle_client(void *arg) {
     int newline_found = 0;
 
     // Read until newline or buffer is full
+    while (!newline_found && message_len < BUFFER - 1) {
+      int bytes_read = recv(client->socket, buffer + message_len, 1, 0);
+
+      if (bytes_read <= 0) {
+        if (bytes_read == 0) {
+          printf("Client disconnected\n");
+
+        } else {
+          perror("recv failed");
+        }
+
+        pthread_mutex_lock(&server.clients_mutex);
+        clients->active = false;
+        server.connected_clients--;
+        close(client->socket);
+        pthread_mutex_unlock(&server.clients_mutex);
+
+        return NULL;
+      }
+
+      message_len++;
+
+      if (buffer[message_len - 1] == '\n') {
+        newline_found = 1;
+      }
+    }
+
+    // process messages based on types
+    uint8_t message_type = buffer[0];
+
+    if (message_type == 0) // regular message
+    {                      // modify message with senders address
+      uint8_t modified_message[BUFFER];
+      modified_message[0] = 0;
+
+      // Add senders IP
+      uint32_t ip = client->address.sin_addr.s_addr;
+      memcpy(&modified_message[1], &ip, sizeof(ip));
+
+      // Add senders port (2 bytes)
+      uint16_t port = client->sin_port;
+    }
   }
 }
