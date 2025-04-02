@@ -102,3 +102,79 @@ if (listen(socket, server.max_clients) == -1) {
   close(socket);
   cleanup_and_exit(EXIT_FAILURE);
 }
+
+printf("Server started on Port: %d, waiting for %d clients", port,
+       server.max_clients);
+
+// Accept clients and create threads
+while (1) {
+  client_t new_client;
+  socklen_t client_addr_len = sizeof(new_client.address);
+
+  int client_socket = accept(
+      server_socket, (struct sockaddr *)&new_client.address, &client_addr_len);
+  if (client_socket == -1) {
+    perror("Connection Failed");
+    continue;
+  }
+
+  pthread_mutex_lock(&server.clients_mutex);
+
+  int i;
+  for (i = 0; i < server.max_clients; i++) {
+    if (!server.clients[i].active) {
+      server.clients[i].socket = client_socket;
+      server.clients[i].address = new_client.address;
+      server.clients[i].active = true;
+      server.clients[i].sent_type1 = false;
+      server.connected_clients++;
+      break;
+    }
+  }
+
+  pthread_mutex_lock(&server.clients_mutex);
+
+  if (i == server.max_clients) {
+    printf("To many clients\n");
+    close(socket);
+    continue;
+  }
+
+  // create thread for client
+  pthread_t thread;
+  int *client_id = malloc(sizeof(int));
+  *client_id = i;
+
+  if (pthread_create(&thread, NULL, handle_client, client_id) != 0) {
+    perror("Failed to create thread");
+    close(client_socket);
+    free(client_id);
+
+    pthread_mutex_lock(&server.clients_mutex);
+    server.clients[i].active = false;
+    server.connected_clients--;
+    pthread_mutex_unlock(&server.clients_mutex);
+
+    continue;
+  }
+  close(server_socket);
+  cleanup_and_exit(EXIT_SUCCESS);
+  return EXIT_SUCCESS;
+}
+
+void *handle_client(void *arg) {
+  int client_id = *((int *)arg);
+  free(arg);
+
+  client_t *client = &server.clients[client_id];
+  uint8_t buffer[BUFFER];
+
+  // Client handling loop
+  while (1) {
+    memset(buffer, 0, BUFFER);
+    int message_len = 0;
+    int newline_found = 0;
+
+    // Read until newline or buffer is full
+  }
+}
