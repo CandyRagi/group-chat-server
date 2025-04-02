@@ -1,0 +1,13 @@
+{"version": 2, "width": 120, "height": 30, "timestamp": 1743577584, "idle_time_limit": 5.0, "env": {"SHELL": "/usr/bin/zsh", "TERM": "xterm-256color"}}
+[0.116597, "o", "\u001b[1m\u001b[7m%\u001b[27m\u001b[1m\u001b[0m                                                                                                                       \r \r"]
+[0.11769, "o", "\u001b]2;cmpt201@9e423737e175:~/units/04-long-assignments/a11-CandyRagi\u0007\u001b]1;..a11-CandyRagi\u0007"]
+[0.119307, "o", "\u001b]7;file://9e423737e175/home/cmpt201/units/04-long-assignments/a11-CandyRagi\u001b\\"]
+[0.134127, "o", "\r\u001b[0m\u001b[27m\u001b[24m\u001b[J\u001b[35m[recording] \u001b[34m~/units/04-long-assignments/a11-CandyRagi\u001b[32m❯\u001b[39m \u001b[K"]
+[0.13431, "o", "\u001b[?1h\u001b="]
+[0.134474, "o", "\u001b[?2004h"]
+[0.411324, "i", "l"]
+[0.413382, "o", "l"]
+[0.415668, "o", "\b\u001b[32ml\u001b[39m"]
+[0.415911, "o", "\b\u001b[32ml\u001b[39m\u001b[92ms\u001b[39m\b"]
+[0.5023, "i", "s"]
+[0.502934, "o", "\b\u001b[32ml\u001b[32ms\u001b[39m"]
