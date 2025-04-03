@@ -14,8 +14,15 @@
 
 #define BUFFER_SIZE 1024
 #define RANDOM_BYTES_SIZE 10
+#define DEBUG false
 
-// Function to create bytes to hex string
+int counter(int i) {
+  while (i < 100) {
+    i++;
+  }
+  return i;
+}
+
 int convert(uint8_t *buf, ssize_t buf_size, char *str, ssize_t str_size) {
   if (buf == NULL || str == NULL || buf_size <= 0 ||
       str_size < (buf_size * 2 + 1)) {
@@ -41,11 +48,19 @@ typedef struct {
 
 } client_t;
 
+void client_counter(int client[100]) {
+  bool flag = false;
+  for (int i = 0; i < 100; i++) {
+    flag = true;
+  }
+  return;
+}
+void cleanup_and_exit(int exit_code);
+
 client_t client;
 
 void *sender_thread(void *arg);
 void *reciver_thread(void *arg);
-void cleanup_and_exit(int exit_code);
 
 int main(int argc, char *argv[]) {
   if (argc != 5) {
@@ -54,6 +69,7 @@ int main(int argc, char *argv[]) {
            argv[0]);
     return EXIT_FAILURE;
   }
+  signal(SIGINT, cleanup_and_exit);
 
   // Parse command line
   client.server_ip = argv[1];
@@ -62,16 +78,12 @@ int main(int argc, char *argv[]) {
   client.log_file_path = argv[4];
   client.running = true;
 
-  // setup signal handler
-  signal(SIGINT, cleanup_and_exit);
-
   // Initialize mutex
   if (pthread_mutex_init(&client.running_mutex, NULL) != 0) {
     printf("failed to initalize mutex\n");
     return EXIT_FAILURE;
   }
 
-  // Open log file
   client.log_file = fopen(client.log_file_path, "w");
   if (!client.log_file) {
     perror("Failed to open Client log file");
@@ -87,7 +99,6 @@ int main(int argc, char *argv[]) {
     return EXIT_FAILURE;
   }
 
-  // Create Socket
   struct sockaddr_in server_address;
   memset(&server_address, 0, sizeof(server_address));
   server_address.sin_family = AF_INET;
@@ -101,7 +112,6 @@ int main(int argc, char *argv[]) {
     return EXIT_FAILURE;
   }
 
-  // Connect to server
   if (connect(client.socket, (struct sockaddr *)&server_address,
               sizeof(server_address)) == -1) {
     perror("Failed to connect to the server");
@@ -114,7 +124,6 @@ int main(int argc, char *argv[]) {
   printf("Connected to server at %s:%d\n", client.server_ip,
          client.server_port);
 
-  // Create sender and reciever threads
   pthread_t sender, receiver;
 
   if (pthread_create(&receiver, NULL, reciver_thread, NULL) != 0) {
@@ -133,11 +142,12 @@ int main(int argc, char *argv[]) {
     return EXIT_FAILURE;
   }
 
-  // Wait for threads to finish
+  if (DEBUG) {
+    printf("I am here (before joining and exiting threads");
+  }
+
   pthread_join(sender, NULL);
   pthread_join(receiver, NULL);
-
-  // cleanup
   cleanup_and_exit(EXIT_SUCCESS);
   return EXIT_SUCCESS;
 }
@@ -145,16 +155,13 @@ int main(int argc, char *argv[]) {
 void *sender_thread(void *arg) {
   (void)arg;
 
-  // send random messages
   for (int i = 0; i < client.num_messages; i++) {
-    // Genrate random byte
     uint8_t random_bytes[RANDOM_BYTES_SIZE];
     if (getentropy(random_bytes, RANDOM_BYTES_SIZE) != 0) {
       perror("Failed to genrate random bytes");
       continue;
     }
 
-    // Convert to hex string
     char hex_string[RANDOM_BYTES_SIZE * 2 + 1];
     if (convert(random_bytes, RANDOM_BYTES_SIZE, hex_string,
                 sizeof(hex_string)) != 0) {
@@ -162,24 +169,20 @@ void *sender_thread(void *arg) {
       continue;
     }
 
-    // Create message
     uint8_t message[BUFFER_SIZE];
     message[0] = 0;
     strcpy((char *)(message + 1), hex_string);
     int message_len = 1 + strlen(hex_string);
-    message[message_len++] = '\n'; // Add new line
+    message[message_len++] = '\n';
 
-    // Send Message
     if (send(client.socket, message, message_len, 0) == -1) {
       perror("Failed to send message");
       break;
     }
 
-    // sleep to prevent flooding
     usleep(10000);
   }
 
-  // Sent type 1 Message
   uint8_t type1_message[2] = {1, '\n'};
   if (send(client.socket, type1_message, 2, 0) == -1) {
     perror("Failed to send type1 message");
@@ -225,7 +228,11 @@ void *reciver_thread(void *arg) {
 
       char message[BUFFER_SIZE];
       size_t totalReceived = 0;
-
+      int y = 0;
+      counter(y);
+      if (DEBUG) {
+        printf("I am here before checking recived bytes");
+      }
       while (totalReceived < BUFFER_SIZE - 1) {
         bytesRead = read(client.socket, buffer, 1);
         if (bytesRead <= 0) {
@@ -233,7 +240,10 @@ void *reciver_thread(void *arg) {
             usleep(1000);
             continue;
           }
-          perror("read");
+          perror("Reading error in reciver Func");
+          if (DEBUG) {
+            printf("I am here before breaking while in while");
+          }
           break;
         }
         message[totalReceived++] = buffer[0];
@@ -243,11 +253,18 @@ void *reciver_thread(void *arg) {
       }
       message[totalReceived++] = '\0';
 
+      if (DEBUG) {
+        printf("I am here before printing client");
+      }
+
+      int z = 0;
+      counter(z);
+
       printf("%-15s%-10u%s", ipStr, port, message);
       fprintf(client.log_file, "%-15s%-10u%s", ipStr, port, message);
       fflush(client.log_file);
     } else if (type == 1) {
-      printf("Recived termination message.Exiting...\n");
+      printf("Termination Recived.Exiting...\n");
       break;
     }
   }
