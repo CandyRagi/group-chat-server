@@ -1,0 +1,10 @@
+{"version": 2, "width": 209, "height": 51, "timestamp": 1743648664, "idle_time_limit": 5.0, "env": {"SHELL": "/usr/bin/zsh", "TERM": "xterm-256color"}}
+[0.176397, "o", "\u001b[1m\u001b[7m%\u001b[27m\u001b[1m\u001b[0m                                                                                                                                                                                                                \r \r"]
+[0.177458, "o", "\u001b]2;cmpt201@9e423737e175:~/units/04-long-assignments/a11-CandyRagi\u0007\u001b]1;..a11-CandyRagi\u0007"]
+[0.178962, "o", "\u001b]7;file://9e423737e175/home/cmpt201/units/04-long-assignments/a11-CandyRagi\u001b\\"]
+[0.195953, "o", "\r\u001b[0m\u001b[27m\u001b[24m\u001b[J\u001b[35m[recording] \u001b[34m~/units/04-long-assignments/a11-CandyRagi\u001b[32m❯\u001b[39m \u001b[K\u001b[?1h\u001b="]
+[0.196419, "o", "\u001b[?2004h"]
+[0.921892, "i", "n"]
+[0.926517, "o", "n"]
+[0.928886, "o", "\b\u001b[1m\u001b[31mn\u001b[0m\u001b[39m"]
+[0.929144, "o", "\b\u001b[1m\u001b[31mn\u001b[0m\u001b[39m\u001b[92mvim server.c\u001b[39m\u001b[12D"]
