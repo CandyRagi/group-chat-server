@@ -22,7 +22,7 @@ int convert(uint8_t *buf, ssize_t buf_size, char *str, ssize_t str_size) {
   }
 
   for (int i = 0; i < buf_size; i++) {
-    sprintf(str + i * 2 "%02X", buf[i]);
+    sprintf(str + i * 2, "%02X", buf[i]);
   }
   str[buf_size * 2] = '\0';
   return 0;
@@ -84,7 +84,7 @@ int main(int argc, char *argv[]) {
   server_address.sin_family = AF_INET;
   server_address.sin_port = htons(client.server_port);
 
-  if (inet_pton(AF_INET, client, server_ip, &server_address.sin_addr) <= 0) {
+  if (inet_pton(AF_INET, client.server_ip, &server_address.sin_addr) <= 0) {
     perror("Invalid IP address");
     close(client.socket);
     fclose(client.log_file);
@@ -109,7 +109,7 @@ int main(int argc, char *argv[]) {
   pthread_t sender, receiver;
 
   if (pthread_create(&sender, NULL, sender_thread, NULL) != 0 ||
-      pthread_create(&reciver, NULL, receiver_thread, NULL) != 0) {
+      pthread_create(&receiver, NULL, reciver_thread, NULL) != 0) {
     perror("Failed to create threads");
     close(client.socket);
     fclose(client.log_file);

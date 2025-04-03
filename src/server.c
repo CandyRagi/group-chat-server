@@ -252,7 +252,7 @@ void *handle_client(void *arg) {
   return NULL;
 }
 
-void brodcast_message(uint8_t *message, int message_len) {
+void broadcast_message(uint8_t *message, int message_len) {
   pthread_mutex_lock(&server.clients_mutex);
 
   for (int i = 0; i < server.max_clients; i++) {
