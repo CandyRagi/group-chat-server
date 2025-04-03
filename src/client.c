@@ -1,4 +1,5 @@
 #include <arpa/inet.h>
+#include <errno.h>
 #include <netinet/in.h>
 #include <pthread.h>
 #include <signal.h>
@@ -190,83 +191,60 @@ void *sender_thread(void *arg) {
 void *reciver_thread(void *arg) {
   (void)arg;
   uint8_t buffer[BUFFER_SIZE];
+  ssize_t bytesRead;
 
   while (1) {
-    pthread_mutex_lock(&client.running_mutex);
-    bool is_running = client.running;
-    pthread_mutex_unlock(&client.running_mutex);
-
-    if (!is_running) {
+    bytesRead = read(client.socket, buffer, 1);
+    if (bytesRead <= 0) {
+      if (errno == EAGAIN || errno == EWOULDBLOCK) {
+        usleep(1000);
+        continue;
+      }
+      perror("read");
       break;
     }
 
-    memset(buffer, 0, BUFFER_SIZE);
-    int message_len = 0;
-    int newline_found = 0;
+    uint32_t ip;
+    memcpy(&ip, buffer, sizeof(ip));
+    struct in_addr ip_addr;
+    ip_addr.s_addr = ip;
+    char ipStr[INET_ADDRSTRLEN];
+    inet_ntop(AF_INET, &ip_addr, ipStr, INET_ADDRSTRLEN);
 
-    // Read until newline or buffer full
-    while (!newline_found && message_len < BUFFER_SIZE - 1) {
-      int bytes_read = recv(client.socket, buffer + message_len, 1, 0);
-      if (bytes_read <= 0) {
-        if (bytes_read == 0) {
-          printf("Server Disconnected\n");
-        } else {
-          perror("recv failed");
+    uint16_t port;
+    memcpy(&port, buffer + 4, sizeof(port));
+    port = ntohs(port);
+
+    char message[BUFFER_SIZE];
+    size_t totalReceived = 0;
+
+    while (totalReceived < BUFFER_SIZE - 1) {
+      bytesRead = read(client.socket, buffer, 1);
+      if (bytesRead <= 0) {
+        if (errno == EAGAIN || errno == EWOULDBLOCK) {
+          usleep(1000);
+          continue;
         }
-
-        pthread_mutex_lock(&client.running_mutex);
-        client.running = false;
-        pthread_mutex_unlock(&client.running_mutex);
-        return NULL;
+        perror("read");
+        break;
       }
-
-      message_len++;
-
-      if (buffer[message_len - 1] == '\n') {
-        newline_found = 1;
+      message[totalReceived++] = buffer[0];
+      if (buffer[0] == '\n') {
+        break;
       }
     }
+    message[totalReceived++] = '\0';
 
-    // Process based on type
-    uint8_t message_type = buffer[0];
-
-    if (message_type == 0) // Regular message
-    {
-      // Extract info
-      uint32_t ip;
-      uint16_t port;
-
-      memcpy(&ip, &buffer[1], sizeof(ip));
-      memcpy(&port, &buffer[1 + sizeof(ip)], sizeof(port));
-
-      // Convert IP to string
-      char ip_str[INET_ADDRSTRLEN];
-      struct in_addr ip_addr;
-      ip_addr.s_addr = ip;
-      inet_ntop(AF_INET, &ip_addr, ip_str, INET_ADDRSTRLEN);
-
-      // Extract message content
-      int header_size = 1 + sizeof(ip) + sizeof(port);
-      buffer[message_len - 1] = '\0';
-
-      // Print to console
-      printf("%-15s%-10u%s\n", ip_str, ntohs(port), buffer + header_size);
-
-      // Write to log File
-      fprintf(client.log_file, "%-15s%-10u%s\n", ip_str, ntohs(port),
-              buffer + header_size);
-      fflush(client.log_file);
-    } else if (message_type == 1) {
-      printf("Recived termination message.Exiting...\n");
-
-      pthread_mutex_lock(&client.running_mutex);
-      client.running = false;
-      pthread_mutex_unlock(&client.running_mutex);
-
-      break;
-    }
+    printf("%-15s%-10u%s", ipStr, port, message);
+    fprintf(client.log_file, "%-15s%-10u%s", ipStr, port, message);
+    fflush(client.log_file);
   }
-  return NULL;
+  else if (type == 1) {
+    printf("Recived termination message.Exiting...\n");
+    break;
+  }
+}
+return NULL;
 }
 
 void cleanup_and_exit(int exit_code) {
