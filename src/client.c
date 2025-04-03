@@ -78,6 +78,14 @@ int main(int argc, char *argv[]) {
     return EXIT_FAILURE;
   }
 
+  client.socket = socket(AF_INET, SOCK_STREAM, 0);
+  if (client.socket == -1) {
+    perror("Failed to create Socket");
+    fclose(client.log_file);
+    pthread_mutex_destroy(&client.running_mutex);
+    return EXIT_FAILURE;
+  }
+
   // Create Socket
   struct sockaddr_in server_address;
   memset(&server_address, 0, sizeof(server_address));
@@ -108,8 +116,15 @@ int main(int argc, char *argv[]) {
   // Create sender and reciever threads
   pthread_t sender, receiver;
 
-  if (pthread_create(&sender, NULL, sender_thread, NULL) != 0 ||
-      pthread_create(&receiver, NULL, reciver_thread, NULL) != 0) {
+  if (pthread_create(&receiver, NULL, reciver_thread, NULL) != 0) {
+    perror("Failed to create threads");
+    close(client.socket);
+    fclose(client.log_file);
+    pthread_mutex_destroy(&client.running_mutex);
+    return EXIT_FAILURE;
+  }
+
+  if (pthread_create(&sender, NULL, sender_thread, NULL) != 0) {
     perror("Failed to create threads");
     close(client.socket);
     fclose(client.log_file);
