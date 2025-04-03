@@ -204,47 +204,54 @@ void *reciver_thread(void *arg) {
       break;
     }
 
-    uint32_t ip;
-    memcpy(&ip, buffer, sizeof(ip));
-    struct in_addr ip_addr;
-    ip_addr.s_addr = ip;
-    char ipStr[INET_ADDRSTRLEN];
-    inet_ntop(AF_INET, &ip_addr, ipStr, INET_ADDRSTRLEN);
+    uint8_t type = buffer[0];
+    if (type == 0) {
+      bytesRead = read(client.socket, buffer, 6);
+      if (bytesRead != 6) {
+        perror("Error reading 6 bytes");
+        break;
+      }
 
-    uint16_t port;
-    memcpy(&port, buffer + 4, sizeof(port));
-    port = ntohs(port);
+      uint32_t ip;
+      memcpy(&ip, buffer, sizeof(ip));
+      struct in_addr ip_addr;
+      ip_addr.s_addr = ip;
+      char ipStr[INET_ADDRSTRLEN];
+      inet_ntop(AF_INET, &ip_addr, ipStr, INET_ADDRSTRLEN);
 
-    char message[BUFFER_SIZE];
-    size_t totalReceived = 0;
+      uint16_t port;
+      memcpy(&port, buffer + 4, sizeof(port));
+      port = ntohs(port);
 
-    while (totalReceived < BUFFER_SIZE - 1) {
-      bytesRead = read(client.socket, buffer, 1);
-      if (bytesRead <= 0) {
-        if (errno == EAGAIN || errno == EWOULDBLOCK) {
-          usleep(1000);
-          continue;
+      char message[BUFFER_SIZE];
+      size_t totalReceived = 0;
+
+      while (totalReceived < BUFFER_SIZE - 1) {
+        bytesRead = read(client.socket, buffer, 1);
+        if (bytesRead <= 0) {
+          if (errno == EAGAIN || errno == EWOULDBLOCK) {
+            usleep(1000);
+            continue;
+          }
+          perror("read");
+          break;
         }
-        perror("read");
-        break;
+        message[totalReceived++] = buffer[0];
+        if (buffer[0] == '\n') {
+          break;
+        }
       }
-      message[totalReceived++] = buffer[0];
-      if (buffer[0] == '\n') {
-        break;
-      }
-    }
-    message[totalReceived++] = '\0';
+      message[totalReceived++] = '\0';
 
-    printf("%-15s%-10u%s", ipStr, port, message);
-    fprintf(client.log_file, "%-15s%-10u%s", ipStr, port, message);
-    fflush(client.log_file);
+      printf("%-15s%-10u%s", ipStr, port, message);
+      fprintf(client.log_file, "%-15s%-10u%s", ipStr, port, message);
+      fflush(client.log_file);
+    } else if (type == 1) {
+      printf("Recived termination message.Exiting...\n");
+      break;
+    }
   }
-  else if (type == 1) {
-    printf("Recived termination message.Exiting...\n");
-    break;
-  }
-}
-return NULL;
+  return NULL;
 }
 
 void cleanup_and_exit(int exit_code) {
