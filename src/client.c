@@ -139,6 +139,7 @@ void *sender_thread(void *arg) {
     }
 
     // Convert to hex string
+    char hex_string[RANDOM_BYTES_SIZE * 2 + 1];
     if (convert(random_bytes, RANDOM_BYTES_SIZE, hex_string,
                 sizeof(hex_string)) != 0) {
       perror("Failed to genrate hex string from random bytes");
@@ -195,7 +196,7 @@ void *reciver_thread(void *arg) {
         if (bytes_read == 0) {
           printf("Server Disconnected\n");
         } else {
-          perror("recv failed);
+          perror("recv failed");
         }
 
         pthread_mutex_lock(&client.running_mutex);
@@ -227,14 +228,14 @@ void *reciver_thread(void *arg) {
       char ip_str[INET_ADDRSTRLEN];
       struct in_addr ip_addr;
       ip_addr.s_addr = ip;
-      inet_ntop(AF_INET, &ip_addr, &ip_str, INET_ADDRSTRLEN);
+      inet_ntop(AF_INET, &ip_addr, ip_str, INET_ADDRSTRLEN);
 
       // Extract message content
       int header_size = 1 + sizeof(ip) + sizeof(port);
       buffer[message_len - 1] = '\0';
 
       // Print to console
-      printf("%-15s%-10u%s\n", ip_str, ntohs(port), buffer_header_size);
+      printf("%-15s%-10u%s\n", ip_str, ntohs(port), buffer + header_size);
 
       // Write to log File
       fprintf(client.log_file, "%-15s%-10u%s\n", ip_str, ntohs(port),
